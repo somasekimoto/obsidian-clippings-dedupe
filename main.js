@@ -409,6 +409,9 @@ if (obsidian) {
 						return dedupe(current, this.settings) ?? current;
 					});
 					new obsidian.Notice(`Merged duplicate highlights: ${file.basename}`);
+					// the note is fine again: a later failure must not be hidden
+					// behind the throttle of a failure from before this success
+					this.failureNoticeAt.delete(file.path);
 				} finally {
 					window.setTimeout(() => this.applying.delete(file.path), 3000);
 				}

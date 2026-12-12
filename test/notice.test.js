@@ -146,5 +146,28 @@ function withSilencedConsoleError(fn) {
 		assert.strictEqual(obsidian.Notice.sent.length, 2, 'a failure past the throttle window should surface again');
 	});
 
+	await ok('a failure after a successful merge surfaces a Notice even inside the throttle window', async () => {
+		obsidian.Notice.sent.length = 0;
+		const file = { path: 'Clippings/v.md', basename: 'v' };
+		let processCalls = 0;
+		const plugin = makePlugin({ ...DEFAULT_SETTINGS, keepBackups: false }, {
+			cachedRead: async () => DUPLICATE_NOTE,
+			process: async () => {
+				processCalls++;
+				if (processCalls === 2) return;
+				throw new Error('disk write failed');
+			},
+		});
+
+		await withSilencedConsoleError(() => plugin.run(file));
+		await plugin.run(file);
+		await withSilencedConsoleError(() => plugin.run(file));
+
+		assert.strictEqual(obsidian.Notice.sent.length, 3, 'fail → merge → fail should show three Notices');
+		assert(obsidian.Notice.sent[0].includes('disk write failed'));
+		assert(obsidian.Notice.sent[1].startsWith('Merged duplicate highlights'));
+		assert(obsidian.Notice.sent[2].includes('disk write failed'), 'the last message must not claim the note is fine');
+	});
+
 	console.log(`\n${passed} tests passed`);
 })();
