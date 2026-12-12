@@ -35,6 +35,11 @@ const DEFAULT_SETTINGS = {
 	maxBackups: 30,
 };
 
+// a note whose dedupe keeps failing (e.g. backups can't be written) would
+// otherwise re-show the failure Notice on every run() — after each edit's
+// debounce, and again on every startup sweep
+const FAILURE_NOTICE_THROTTLE_MS = 5 * 60 * 1000;
+
 function escapeRegex(s) {
 	return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
@@ -313,6 +318,7 @@ if (obsidian) {
 			await this.loadSettings();
 			this.timers = new Map();
 			this.applying = new Set();
+			this.failureNoticeAt = new Map();
 
 			this.registerEvent(
 				this.app.vault.on('modify', (file) => this.schedule(file))
@@ -419,11 +425,20 @@ if (obsidian) {
 						return dedupe(current, this.settings) ?? current;
 					});
 					new obsidian.Notice(`Merged duplicate highlights: ${file.basename}`);
+					// the note is fine again: a later failure must not be hidden
+					// behind the throttle of a failure from before this success
+					this.failureNoticeAt.delete(file.path);
 				} finally {
 					window.setTimeout(() => this.applying.delete(file.path), 3000);
 				}
 			} catch (e) {
 				console.error('[clippings-dedupe]', e);
+				const now = Date.now();
+				const last = this.failureNoticeAt.get(file.path) ?? 0;
+				if (now - last >= FAILURE_NOTICE_THROTTLE_MS) {
+					this.failureNoticeAt.set(file.path, now);
+					new obsidian.Notice(`Clippings Dedupe failed on "${file.basename}": ${e && e.message ? e.message : e}`);
+				}
 			}
 		}
 
