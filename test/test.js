@@ -104,7 +104,7 @@ ok('no trailing blank line at the end of the note is treated as formatting, not 
 });
 
 ok('duplicates inside a single highlights section still merge', () => {
-	const out = dedupe(note([unit(Q1), unit(Q2), unit(Q1, 'my comment')]));
+	const out = dedupe(note([unit(Q1, 'my comment'), unit(Q2), unit(Q1)]));
 	assert.notStrictEqual(out, null);
 	assert.strictEqual(out.split(Q1).length - 1, 1);
 	assert(out.includes('my comment'));
